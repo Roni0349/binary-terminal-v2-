@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binary Terminal (Gemini AI)</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card: #121826;
+      --border: #232d42;
+      --text: #e6edf7;
+      --muted: #93a1b7;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --red: #ef4444;
+      --yellow: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0; padding: 14px; background: var(--bg); color: var(--text);
+      display: flex; justify-content: center;
+    }
+    .app { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 12px; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px;
+    }
+    h1 { margin: 0 0 6px; font-size: 20px; }
+    .sub { margin: 0; font-size: 12px; color: var(--muted); }
+    label { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, button {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: #0d1320; color: var(--text);
+      font-size: 14px; outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    button {
+      background: var(--accent); border: none; font-weight: 600; cursor: pointer;
+      margin-top: 12px; transition: opacity .2s;
+    }
+    button:hover { opacity: .9; }
+    button.secondary { background: #1f2937; border: 1px solid var(--border); }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; background: #1f2937; color: var(--yellow);
+    }
+    .badge.call { background: rgba(16,185,129,.18); color: var(--green); }
+    .badge.put { background: rgba(239,68,68,.18); color: var(--red); }
+    .metrics { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .metric {
+      background: #0d1320; border: 1px solid var(--border);
+      border-radius: 10px; padding: 8px; text-align: center;
+    }
+    .metric .k { font-size: 11px; color: var(--muted); }
+    .metric .v { font-size: 14px; font-weight: 700; margin-top: 2px; }
+    .ai-box {
+      margin-top: 10px; padding: 10px; border-radius: 10px;
+      background: #0d1320; border: 1px solid var(--border);
+      font-size: 13px; line-height: 1.55; white-space: pre-wrap; color: #dbe7ff;
+    }
+    .warn { font-size: 11px; color: var(--yellow); margin-top: 8px; }
+    .err { color: #fca5a5; font-size: 12px; margin-top: 8px; }
+    canvas { width: 100%; height: 150px; display: block; margin-top: 10px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Binary Terminal</h1>
+      <p class="sub">Twelve Data Live Candles + Google Gemini AI Note (Free Tier)</p>
+
+      <label>Twelve Data API Key</label>
+      <input id="tdKey" type="password" placeholder="এখানে Twelve Data API Key বসান" />
+
+      <label>Google Gemini API Key (aistudio.google.com থেকে)</label>
+      <input id="geminiKey" type="password" placeholder="AIza... Gemini API Key বসান" />
+
+      <div class="row">
+        <div>
+          <label>Pair</label>
+          <select id="symbol">
+            <option value="BTC/USD" selected>BTC/USD (24/7 Live)</option>
+            <option value="ETH/USD">ETH/USD (24/7 Live)</option>
+            <option value="EUR/USD">EUR/USD (Forex)</option>
+            <option value="GBP/USD">GBP/USD (Forex)</option>
+            <option value="USD/JPY">USD/JPY (Forex)</option>
+          </select>
+        </div>
+        <div>
+          <label>Timeframe</label>
+          <select id="interval">
+            <option value="1min" selected>1 min</option>
+            <option value="5min">5 min</option>
+            <option value="15min">15 min</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="runBtn">Run Analysis</button>
+      <div id="status" class="err"></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <strong>Market Signal</strong>
+        <span id="signalBadge" class="badge">WAIT</span>
+      </div>
+
+      <canvas id="chart" width="460" height="150"></canvas>
+
+      <div class="metrics">
+        <div class="metric">
+          <div class="k">Last Close</div>
+          <div class="v" id="priceVal">--</div>
+        </div>
+        <div class="metric">
+          <div class="k">RSI (14)</div>
+          <div class="v" id="rsiVal">--</div>
+        </div>
+        <div class="metric">
+          <div class="k">Backtest Win%</div>
+          <div class="v" id="winVal">--</div>
+        </div>
+      </div>
+
+      <p class="warn">
+        * মনে রাখবেন: সাধারণত ৮০% পেআউটে ব্রেক-ইভেন উইন রেট ৫৫.৬%। ব্যাকটেস্ট এর নিচে থাকলে সেটাকে নিরাপদ এজ ধরবেন না।
+      </p>
+
+      <button id="aiBtn" class="secondary" disabled>AI Note (Gemini বাংলা সামারি)</button>
+      <div id="aiBox" class="ai-box">Key বসিয়ে Run চাপুন, তারপর AI Note দেখুন।</div>
+    </div>
+  </div>
+
+  <script>
+    const tdInput = document.getElementById("tdKey");
+    const geminiInput = document.getElementById("geminiKey");
+    const symbolSel = document.getElementById("symbol");
+    const intervalSel = document.getElementById("interval");
+    const runBtn = document.getElementById("runBtn");
+    const aiBtn = document.getElementById("aiBtn");
+    const statusEl = document.getElementById("status");
+    const signalBadge = document.getElementById("signalBadge");
+    const priceVal = document.getElementById("priceVal");
+    const rsiVal = document.getElementById("rsiVal");
+    const winVal = document.getElementById("winVal");
+    const aiBox = document.getElementById("aiBox");
+    const canvas = document.getElementById("chart");
+    const ctx = canvas.getContext("2d");
+
+    // LocalStorage থেকে আগে সেভ করা Key লোড করা
+    tdInput.value = localStorage.getItem("bt_td_key") || "";
+    geminiInput.value = localStorage.getItem("bt_gemini_key") || "";
+
+    let lastSummary = "";
+
+    function calcRSI(closes, period = 14) {
+      if (closes.length <= period) return null;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let i = period + 1; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+      }
+      if (avgLoss === 0) return 100;
+      const rs = avgGain / avgLoss;
+      return 100 - 100 / (1 + rs);
+    }
+
+    function simpleBacktest(closes) {
+      let wins = 0, total = 0;
+      for (let i = 15; i < closes.length - 1; i++) {
+        const slice = closes.slice(0, i + 1);
+        const r = calcRSI(slice, 14);
+        if (r === null) continue;
+        let dir = null;
+        if (r < 32) dir = "CALL";
+        else if (r > 68) dir = "PUT";
+        if (!dir) continue;
+        total++;
+        const nextDiff = closes[i + 1] - closes[i];
+        if ((dir === "CALL" && nextDiff > 0) || (dir === "PUT" && nextDiff < 0)) {
+          wins++;
+        }
+      }
+      if (total === 0) return { winRate: null, total: 0 };
+      return { winRate: (wins / total) * 100, total };
+    }
+
+    function drawChart(closes) {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0d1320";
+      ctx.fillRect(0, 0, w, h);
+      if (closes.length < 2) return;
+
+      const min = Math.min(...closes);
+      const max = Math.max(...closes);
+      const range = max - min || 1;
+      const pad = 12;
+
+      ctx.strokeStyle = "#3b82f6";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      closes.forEach((p, idx) => {
+        const x = pad + (idx / (closes.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((p - min) / range) * (h - pad * 2);
+        if (idx === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    }
+
+    runBtn.addEventListener("click", async () => {
+      const tdKey = tdInput.value.trim();
+      const symbol = symbolSel.value;
+      const interval = intervalSel.value;
+      statusEl.textContent = "";
+
+      if (!tdKey) {
+        statusEl.textContent = "Twelve Data API Key দিন।";
+        return;
+      }
+
+      localStorage.setItem("bt_td_key", tdKey);
+      if (geminiInput.value.trim()) {
+        localStorage.setItem("bt_gemini_key", geminiInput.value.trim());
+      }
+
+      runBtn.disabled = true;
+      runBtn.textContent = "Loading...";
+
+      try {
+        const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=${interval}&outputsize=60&apikey=${encodeURIComponent(tdKey)}`;
+        const res = await fetch(url);
+        const data = await res.json();
+
+        if (!data.values || !Array.isArray(data.values)) {
+          throw new Error(data.message || "ডেটা পাওয়া যায়নি। Key বা পেয়ার চেক করুন।");
+        }
+
+        const closes = data.values.map(v => parseFloat(v.close)).reverse();
+        const lastClose = closes[closes.length - 1];
+        const rsi = calcRSI(closes, 14);
+        const bt = simpleBacktest(closes);
+
+        drawChart(closes);
+        priceVal.textContent = lastClose.toFixed(symbol.includes("BTC") || symbol.includes("ETH") ? 2 : 5);
+        rsiVal.textContent = rsi !== null ? rsi.toFixed(1) : "--";
+        winVal.textContent = bt.winRate !== null ? `${bt.winRate.toFixed(1)}% (${bt.total})` : "কম সিগন্যাল";
+
+        let sig = "WAIT";
+        signalBadge.className = "badge";
+        if (rsi !== null && rsi < 32) {
+          sig = "CALL (Possible)";
+          signalBadge.className = "badge call";
+        } else if (rsi !== null && rsi > 68) {
+          sig = "PUT (Possible)";
+          signalBadge.className = "badge put";
+        }
+        signalBadge.textContent = sig;
+
+        lastSummary = `পেয়ার: ${symbol}, টাইমফ্রেম: ${interval}, সর্বশেষ ক্লোজ: ${priceVal.textContent}, RSI(14): ${rsiVal.textContent}, সিগন্যাল: ${sig}, সাধারণ ব্যাকটেস্ট উইন রেট: ${winVal.textContent}`;
+        aiBtn.disabled = false;
+        aiBox.textContent = "ডেটা লোড হয়েছে। এবার 'AI Note' বাটনে চাপুন।";
+      } catch (e) {
+        statusEl.textContent = "এরর: " + e.message;
+      } finally {
+        runBtn.disabled = false;
+        runBtn.textContent = "Run Analysis";
+      }
+    });
+
+    aiBtn.addEventListener("click", async () => {
+      const apiKey = geminiInput.value.trim();
+      if (!apiKey) {
+        aiBox.textContent = "আগে Google Gemini API Key বসান (aistudio.google.com থেকে ফ্রি পাবেন)।";
+        return;
+      }
+      localStorage.setItem("bt_gemini_key", apiKey);
+
+      aiBtn.disabled = true;
+      aiBox.textContent = "Gemini AI বিশ্লেষণ করছে...";
+
+      try {
+        const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent";
+        const prompt = [
+          "তুমি একজন সতর্ক বাইনারি ট্রেডিং অ্যানালিস্ট। নিচের ডেটা দেখে সংক্ষেপে বাংলায় (৪-৫ লাইনে) AI Note দাও।",
+          "সিগন্যালকে কখনো নিশ্চিত গ্যারান্টি বলবে না; ঝুঁকি ও ৫৫.৬% ব্রেক-ইভেন রেটের সীমাবদ্ধতা উল্লেখ করবে।",
+          "",
+          lastSummary
+        ].join("\n");
+
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": apiKey
+          },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data?.error?.message || "Gemini API কল ব্যর্থ হয়েছে।");
+        }
+
+        const text = data?.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
+        aiBox.textContent = text || "কোনো উত্তর পাওয়া যায়নি।";
+      } catch (e) {
+        aiBox.textContent = "AI এরর: " + e.message;
+      } finally {
+        aiBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
